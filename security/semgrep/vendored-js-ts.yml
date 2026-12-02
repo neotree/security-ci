@@ -2559,6 +2559,11 @@ rules:
       - pattern: body
   pattern-sinks:
   - patterns:
+    # Bind the receiver to the handler's response parameter. Next.js route
+    # modules also expose render(), but their receiver is not the response.
+    - pattern-either:
+      - pattern-inside: function ... ($REQ, $RES) {...}
+      - pattern-inside: function ... ($REQ, $RES, $NEXT) {...}
     - pattern-either:
       - pattern: $RES.render($SINK, ...)
     - focus-metavariable: $SINK
@@ -3169,12 +3174,8 @@ rules:
             language: generic
             pattern: <$TAG ...
       - patterns:
-        - pattern: '`...`
-
-            '
-        - pattern-regex: '.*<\w+.*
-
-            '
+        - pattern: '`...`'
+        - pattern-regex: '`[^`]*<[A-Za-z][A-Za-z0-9]*(?:\s|>|/)[^`]*`'
 - id: javascript.chrome-remote-interface.security.audit.chrome-remote-interface-compilescript-injection.chrome-remote-interface-compilescript-injection
   message: If unverified user data can reach the `compileScript` method it can result in Server-Side Request Forgery vulnerabilities
   metadata:
@@ -4991,7 +4992,17 @@ rules:
   - javascript
   - typescript
   severity: WARNING
-  pattern: $OBJECT.postMessage(...,'*',...)
+  patterns:
+  - pattern: $OBJECT.postMessage(...,'*',...)
+  # Axios posts only its random scheduler token to itself here; the listener
+  # checks both source and token. Other wildcard postMessage calls still match.
+  - pattern-not-inside: |
+      (($TOKEN, $CALLBACKS) => (
+        $OBJECT.addEventListener("message", ({source: $SOURCE, data: $DATA}) => {
+          $SOURCE === $OBJECT && $DATA === $TOKEN && $REST
+        }, ...),
+        $CALLBACK => { $CALLBACKS.push($CALLBACK), $OBJECT.postMessage($TOKEN, "*") }
+      ))(`axios@${Math.random()}`, [])
 - id: javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection
   message: Detected a sequelize statement that is tainted by user-input. This could lead to SQL injection if the variable is user-controlled and is not properly sanitized. In order to prevent SQL injection, it is recommended to use parameterized queries or prepared statements.
   options:

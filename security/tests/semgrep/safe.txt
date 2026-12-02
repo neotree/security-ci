@@ -1,0 +1,22 @@
+function nextHandler(req, res, routeModule, NodeNextRequest, NodeNextResponse) {
+  const nextRequest = new NodeNextRequest(req);
+  const nextResponse = new NodeNextResponse(res);
+  const revalidate = req.query.revalidate;
+  if (revalidate < 1) throw Error(`Invalid revalidate ${revalidate} < 1`);
+  return routeModule.render(nextRequest, nextResponse, { pathname: req.url });
+}
+
+class PgDialect {
+  buildSetOperationQuery({ type, isAll }) {
+    return sql.raw(`${type} ${isAll ? 'all ' : ''}`);
+  }
+}
+
+function selfMessageScheduler(global) {
+  return ((token, callbacks) => (
+    global.addEventListener('message', ({ source, data }) => {
+      source === global && data === token && callbacks.length && callbacks.shift()();
+    }, false),
+    callback => { callbacks.push(callback), global.postMessage(token, '*'); }
+  ))(`axios@${Math.random()}`, []);
+}
