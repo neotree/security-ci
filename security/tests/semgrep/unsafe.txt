@@ -1,0 +1,20 @@
+const express = require('express');
+const app = express();
+app.get('/view', function view(req, res) {
+  res.render(req.query.template);
+});
+app.get('/arrow', (req, res) => {
+  res.render(req.params.template);
+});
+
+function rawSql(req, db) {
+  db.raw(`select * from users where id = ${req.query.id}`);
+}
+
+function html(req, res) {
+  res.send(`<div>${req.query.name}</div>`);
+}
+
+function sendToOtherWindow(frame, message) {
+  frame.contentWindow.postMessage(message, '*');
+}

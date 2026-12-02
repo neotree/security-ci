@@ -397,6 +397,32 @@ jobs:
           done
           echo "::error::Could not pull the pinned Semgrep image after 5 attempts. If every attempt failed the same way this is more likely a harden-runner egress block than Docker Hub rate limiting: check the run's network policy report for a denied host and add it to allowed-endpoints."
           exit 1
+      - name: Verify Semgrep precision against safe and unsafe code
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p reports && chmod 0777 reports
+          docker run --rm \
+            --network none \
+            --read-only \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,noexec,nosuid,size=512m \
+            -e HOME=/tmp \
+            -v "${PWD}/scanner/security:/rules:ro" \
+            -v "${PWD}/reports:/out:rw" \
+            -w /rules \
+            "${SEMGREP_IMAGE}" \
+            semgrep scan \
+              --config /rules/semgrep-rules.yml \
+              --config /rules/semgrep \
+              --scan-unknown-extensions \
+              --metrics off \
+              --disable-nosem \
+              --json \
+              --output /out/semgrep-precision.json \
+              tests/semgrep/safe.txt tests/semgrep/unsafe.txt
+          python3 scanner/security/check_semgrep_precision.py reports/semgrep-precision.json
       - name: Semgrep local + vendored community rules, offline container
         shell: bash
         run: |

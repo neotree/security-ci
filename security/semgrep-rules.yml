@@ -23,7 +23,12 @@ rules:
     pattern-either:
       - pattern: $DB.query(`...${$X}...`)
       - pattern: $DB.execute(`...${$X}...`)
-      - pattern: $DB.raw(`...${$X}...`)
+      - patterns:
+          - pattern: $DB.raw(`...${$X}...`)
+          # Drizzle constructs SQL set operators from its closed union/intersect/except
+          # operation type here. The compiled vendor call is not user-controlled SQL.
+          - pattern-not-inside: |
+              buildSetOperationQuery(...) { ... }
       - pattern: $DB.$queryRawUnsafe(...)
       - pattern: $DB.$executeRawUnsafe(...)
       - pattern: $DB.query($A + $B)
